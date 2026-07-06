@@ -94,17 +94,28 @@ This automatically:
 6. Commits + pushes both repos
 7. Creates GitHub release with DMG
 
-Version format: `v1.0.X` where X is the build number (must increment each release).
+Version format: `v1.0.X` (semver). The build number is separate — it auto-increments from the current `CFBundleVersion` in Info.plist, or pass it as a second arg. Always `git pull` on main before releasing so the build number doesn't collide with one shipped from another machine.
 
 **Sparkle keys:** Private key is in macOS Keychain (export with `generate_keys -x`). Public key is in Info.plist (`SUPublicEDKey`). Appcast is hosted at `https://kodomon.app/appcast.xml`.
+
+### Setting up a new release machine
+
+Releasing depends on four machine-local things that a fresh clone does not have:
+
+1. **Both repos cloned side by side.** `kodomon` and `kodomon.app` must be siblings in the same parent directory — `release.sh` hardcodes `../kodomon.app` for the appcast copy.
+2. **One Xcode build.** Open `Kodomon.xcodeproj` and build once so SPM resolves the Sparkle package. This puts `generate_appcast` / `generate_keys` into `~/Library/Developer/Xcode/DerivedData/Kodomon-*/SourcePackages/artifacts/sparkle/Sparkle/bin/`, where the release script finds them.
+3. **The Sparkle private key in the Keychain.** On a machine that already has it, export with `generate_keys -x <file>`; on the new machine, import with `generate_keys -f <file>`. Verify with `generate_keys -p` — it must print the same value as `SUPublicEDKey` in Info.plist. Transfer the file via AirDrop or a password manager (never email/chat) and delete it after importing. **Keep a backup in a password manager:** installed apps only trust this key, so losing it means existing users can never auto-update again.
+4. **GitHub auth.** `gh auth login`, plus working `git push` access to both repos.
+
+Everything else is derived from the repo — DMGs are gitignored and old releases live on GitHub Releases, so no release history needs to be copied between machines.
 
 ## Working in worktrees
 
 This repo is often worked from agent worktrees such as `.claude/worktrees/*` or `.codex/worktrees/*` (gitignored — don't `git add -f` them).
 
-- **`release.sh` must run from the primary checkout** at `/Users/bryson/Documents/GitHub/kodomon` on `main`, never from a worktree. The script uses `git add -A` broadly.
+- **`release.sh` must run from the primary checkout** at `/Users/bryson/Documents/GitHub/kodomon` on `main`, never from a worktree.
 - Before running `release.sh`, verify `git status` on main is clean except for expected version-bump files.
-- After the release, inspect the release commit diff — it should only touch `Info.plist`, `project.pbxproj`, and `appcast.xml`. Anything else means `git add -A` grabbed something unexpected.
+- After the release, inspect the release commit diff — it should only touch `Info.plist`, `project.pbxproj`, and `appcast.xml`.
 
 ## Conventions
 
